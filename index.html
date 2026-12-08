@@ -103,6 +103,13 @@ main{padding:12px 0 56px}
 .chip{border:1px solid var(--line);border-radius:99px;padding:0 8px;white-space:nowrap}
 .chip.kw{border-color:transparent;background:var(--red2);color:var(--ink)}
 .nb{background:var(--red);color:#fff;border-radius:4px;padding:0 6px;font-weight:700;font-size:12px}
+.same{margin-top:8px;font-size:14px}
+.same summary{cursor:pointer;color:var(--blue);font-weight:500;min-height:32px;display:inline-flex;align-items:center}
+.same ul{list-style:none;margin:6px 0 0;padding:0 0 0 12px;border-left:2px solid var(--line);display:grid;gap:6px}
+.same li{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.same li time{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.same li a{text-decoration:none}.same li a:hover{text-decoration:underline}
+.same li span{font-size:13px;color:var(--mute)}
 .star{width:44px;height:44px;border:0;background:none;cursor:pointer;font-size:22px;color:var(--mute);border-radius:8px}
 .star[aria-pressed=true]{color:#e0a000}
 .empty{padding:48px 0;text-align:center;color:var(--mute)}
@@ -238,7 +245,37 @@ function grouped(list) {
     if (g) { if (!g.kws.includes(a.keyword_id)) g.kws.push(a.keyword_id); }
     else m.set(a.title_norm, {...a, kws: [a.keyword_id]});
   }
-  return [...m.values()];
+  return cluster([...m.values()]);
+}
+
+// 같은 사건을 다룬 기사 묶기: 제목의 낱말·글자쌍이 많이 겹치고 48시간 안에 나온 기사끼리
+const STOPW = new Set("충남 충남도 소방 충남소방 충남소방본부 소방서 119 공주 공주소방서 12월".split(" "));
+const JOSA = /(으로|에서|에게|까지|부터|이다|했다|하는|하고|에|의|를|을|이|가|은|는|로|서|와|과|도)$/;
+function feats(t) {
+  const c = t.replace(/\[.*?\]|\(.*?\)/g, "");
+  const w = new Set();
+  for (let x of c.match(/[가-힣A-Za-z0-9]{2,}/g) || []) { x = x.replace(JOSA, ""); if (x.length >= 2 && !STOPW.has(x)) w.add(x); }
+  const s = t.replace(/[^가-힣A-Za-z0-9]/g, ""), b = new Set();
+  for (let i = 0; i < s.length - 1; i++) b.add(s.slice(i, i + 2));
+  return {w, b};
+}
+const overlap = (A, B) => { let n = 0; for (const x of A) if (B.has(x)) n++; return [n, n / Math.max(1, Math.min(A.size, B.size))]; };
+function cluster(items) {
+  items.sort((a, b) => b.pub_date.localeCompare(a.pub_date));
+  const F = items.map(a => feats(a.title)), T = items.map(a => new Date(a.pub_date).getTime());
+  const par = items.map((_, i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    if (T[i] - T[j] > 48 * 36e5) break;
+    const [n, wr] = overlap(F[i].w, F[j].w), [, br] = overlap(F[i].b, F[j].b);
+    if ((n >= 2 && wr >= 0.4) || br >= 0.5) par[find(j)] = find(i);
+  }
+  const groups = new Map();
+  items.forEach((a, i) => { const r = find(i); groups.has(r) ? groups.get(r).push(a) : groups.set(r, [a]); });
+  return [...groups.values()].map(g => {
+    const lead = g.find(a => a.source === "naver" && a.description) || g[0];
+    const kws = [...new Set(g.flatMap(a => a.kws))];
+    return {...lead, pub_date: g[0].pub_date, fetched_at: g.reduce((m, a) => a.fetched_at > m ? a.fetched_at : m, ""), kws, others: g.filter(a => a !== lead)};
+  }).sort((a, b) => b.pub_date.localeCompare(a.pub_date));
 }
 
 function render() {
@@ -295,7 +332,8 @@ function render() {
         ${a.description ? `<p class="desc">${esc(a.description)}</p>` : ""}
         <div class="meta">${isNew ? '<span class="nb">NEW</span>' : ""}<span>${esc(a.press || "")}</span>
         <span class="chip">${a.source === "naver" ? "네이버" : "구글"}</span>
-        ${(a.kws || [a.keyword_id]).map(id => `<span class="chip kw">${esc(kwName(id) || "삭제된 키워드")}</span>`).join("")}</div></div>
+        ${(a.kws || [a.keyword_id]).map(id => `<span class="chip kw">${esc(kwName(id) || "삭제된 키워드")}</span>`).join("")}</div>
+        ${a.others && a.others.length ? `<details class="same"><summary>같은 소식 ${a.others.length}건 더 보기</summary><ul>${a.others.map(o => `<li><time>${hm(new Date(o.pub_date))}</time><a href="${esc(safeUrl(o.original_link || o.link))}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a><span>${esc(o.press || "")}</span></li>`).join("")}</ul></details>` : ""}</div>
         <button class="star" type="button" data-star="${esc(a.title_norm)}" aria-pressed="${!!st.stars[a.title_norm]}" aria-label="스크랩">${st.stars[a.title_norm] ? "★" : "☆"}</button>
       </article>`;
     }
