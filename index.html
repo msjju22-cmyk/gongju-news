@@ -30,6 +30,10 @@ a{color:inherit}button,input{font:inherit;color:inherit}
 <style>
 .top{background:var(--red);color:#fff}
 .top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-top:28px;padding-bottom:20px}
+.ttl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.top .ttl .btn{min-height:40px;padding:0 14px;font-size:15px;flex:none}
+.top .acts:not(:has(.btn:not([hidden]))){display:none}
+@media(max-width:600px){.top h1{font-size:23px}.ttl{flex-wrap:nowrap;gap:10px}.top .ttl .btn{min-height:36px;padding:0 10px;font-size:14px}}
 .top h1{margin:0;font-size:clamp(28px,5vw,42px);line-height:1.05;font-weight:700;text-wrap:balance}
 .top p{margin:6px 0 0;opacity:.9;font-size:15px}
 .top .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -49,12 +53,11 @@ a{color:inherit}button,input{font:inherit;color:inherit}
 <header class="top">
   <div class="wrap">
     <div>
-      <h1>공주소방서 뉴스 상황판</h1>
+      <div class="ttl"><h1>공주소방서 뉴스 상황판</h1><button class="btn pri" id="reloadBtn" type="button">새로고침</button></div>
       <p id="status">불러오는 중…</p>
       <p id="srcnote" style="font-size:13px;opacity:.85;margin-top:2px"></p>
     </div>
     <div class="acts">
-      <button class="btn pri" id="reloadBtn" type="button">새로고침</button>
       <button class="btn pri" id="collectBtn" type="button" hidden>지금 수집</button>
       <button class="btn" id="kwBtn" type="button" hidden>키워드 관리</button>
     </div>
