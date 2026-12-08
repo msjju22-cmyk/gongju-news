@@ -35,13 +35,15 @@ a{color:inherit}button,input{font:inherit;color:inherit}
 .top .acts{display:flex;gap:8px;flex-wrap:wrap}
 .top .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
 .top .btn.pri{background:#fff;color:var(--red);border-color:#fff}
-.board{display:flex;gap:8px;overflow-x:auto;padding:0 max(4vw,16px) 20px;max-width:1160px;margin:0 auto;scroll-snap-type:x proximity;scroll-padding-inline:max(4vw,16px)}
-.tab{flex:none;scroll-snap-align:start;min-width:120px;text-align:left;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.12);color:#fff;cursor:pointer}
-.tab b{display:block;font-size:28px;line-height:1.1}
-.tab span{font-size:14px;white-space:nowrap}
-.tab i{font-style:normal;font-size:12px;background:#fff;color:var(--red);border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
-.tab[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff}
-.tab[aria-pressed=true] i{background:var(--red);color:#fff}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;padding:0 max(4vw,16px) 20px;max-width:1160px;margin:0 auto}
+.tab{text-align:left;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.16);color:#fff;cursor:pointer;min-height:64px}
+.tab b{display:block;font-size:26px;line-height:1.1}
+.tab span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.tab i{font-style:normal;font-size:12px;background:#fff;color:#c8211b;border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
+.tab[aria-pressed=true]{background:#fff;color:#1b1d22;border-color:#fff;box-shadow:0 0 0 3px rgba(0,0,0,.25)}
+.tab[aria-pressed=true] b{color:#c8211b}
+.tab[aria-pressed=true] span{font-weight:700}
+.tab[aria-pressed=true] i{background:#c8211b;color:#fff}
 </style>
 <header class="top">
   <div class="wrap">
@@ -100,7 +102,7 @@ main{padding:12px 0 56px}
 .star[aria-pressed=true]{color:#e0a000}
 .empty{padding:48px 0;text-align:center;color:var(--mute)}
 .more{display:block;margin:24px auto 0}.more[hidden]{display:none}
-@media(max-width:600px){.item{grid-template-columns:52px minmax(0,1fr) 40px;gap:2px 10px}.item time{font-size:17px}.tab{min-width:104px}.tab b{font-size:22px}}
+@media(max-width:600px){.item{grid-template-columns:52px minmax(0,1fr) 40px;gap:2px 10px}.item time{font-size:17px}.board{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tab{padding:8px 10px;min-height:56px}.tab b{font-size:20px}.tab span{font-size:13px}}
 </style>
 <main class="wrap">
   <p id="hidden" class="meta" style="margin:8px 0 0"></p>
@@ -238,8 +240,7 @@ function render() {
   const log = st.log;
   if (log) {
     const d = new Date(log.run_at);
-    const next = new Date(Math.ceil(Date.now() / 9e5) * 9e5);
-    $("#status").textContent = `마지막 수집 ${hm(d)} (${ago(d)}) · 다음 수집 약 ${hm(next)} · 기사 ${st.arts.length.toLocaleString()}건 보관 중`;
+        $("#status").textContent = `${hm(d)} 수집 (${ago(d)}) · 기사 ${st.arts.length.toLocaleString()}건`;
   } else $("#status").textContent = "아직 수집 기록이 없습니다";
   const logs = st.logs || [];
   const naverOn = logs.some(l => l.naver_calls > 0);
@@ -247,9 +248,11 @@ function render() {
   const g = logs.find(l => l.google_calls > 0);
   const gBlocked = g && /google 수집 중단/.test(g.errors || "");
   const notes = [];
-  notes.push(naverOn ? (naverErr ? "네이버: 오류 — 키 확인 필요" : "네이버: 15분마다 수집 중") : "네이버: API 키 등록 전");
-  if (g) notes.push(gBlocked ? `구글: ${hm(new Date(g.run_at))} 수집이 막혀 한 시간 뒤 재시도` : `구글: 1시간마다 수집 (최근 ${hm(new Date(g.run_at))})`);
+  if (!naverOn) notes.push("네이버 수집 꺼짐");
+  else if (naverErr) notes.push("네이버 수집 오류");
+  if (gBlocked) notes.push("구글 수집 일시 중단");
   $("#srcnote").textContent = notes.join(" · ");
+  $("#srcnote").hidden = !notes.length;
 
   // 키워드 게시판
   const tabs = [{id: "all", name: "전체"}, ...st.kws.filter(k => k.active).map(k => ({id: k.id, name: k.keyword})), {id: "star", name: "★ 내 스크랩"}];
