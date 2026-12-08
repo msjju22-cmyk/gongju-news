@@ -85,7 +85,7 @@ a{color:inherit}button,input{font:inherit;color:inherit}
       <button data-v="all" type="button" aria-pressed="true">전체</button><button data-v="naver" type="button">네이버</button><button data-v="google" type="button">구글</button>
     </div>
     <input type="search" id="q" placeholder="제목·언론사 검색" aria-label="검색">
-    <label class="chk"><input type="checkbox" id="strict" checked> 제목에 키워드 있는 기사만</label>
+    <label class="chk"><input type="checkbox" id="strict" checked> 키워드가 제목·요약에 있는 기사만</label>
   </div>
 </div>
 
@@ -225,7 +225,7 @@ function filtered(forTab) {
     if (new Date(a.pub_date).getTime() < cut) return false;
     if (st.src !== "all" && a.source !== st.src) return false;
     if (q && !(a.title + " " + (a.press || "")).toLowerCase().includes(q)) return false;
-    if (st.strict && !inTitle(a.title, kwName(a.keyword_id))) { hidden++; return false; }
+    if (st.strict && !inTitle(a.title + " " + (a.description || ""), kwName(a.keyword_id))) { hidden++; return false; }
     return true;
   });
   return {list, hidden};
@@ -277,11 +277,11 @@ function render() {
   let items, hidden = 0;
   if (st.tab === "star") items = Object.values(st.stars).sort((a, b) => b.pub_date.localeCompare(a.pub_date));
   else { const f = filtered(st.tab); hidden = f.hidden; items = grouped(f.list); }
-  $("#hidden").textContent = hidden ? `제목에 키워드가 없는 기사 ${hidden}건을 숨겼습니다.` : "";
+  $("#hidden").textContent = hidden ? `키워드가 본문에만 있는 기사 ${hidden}건을 숨겼습니다.` : "";
   const since = st.prevSeen[st.tab] || 0;
   const show = items.slice(0, st.shown);
   if (!show.length) {
-    $("#list").innerHTML = `<p class="empty">${st.tab === "star" ? "스크랩한 기사가 없습니다. 기사 옆 ☆를 눌러 모아 두세요." : "조건에 맞는 기사가 없습니다. 기간을 늘리거나 ‘제목에 키워드 있는 기사만’을 해제해 보세요."}</p>`;
+    $("#list").innerHTML = `<p class="empty">${st.tab === "star" ? "스크랩한 기사가 없습니다. 기사 옆 ☆를 눌러 모아 두세요." : "조건에 맞는 기사가 없습니다. 기간을 늘리거나 ‘키워드가 제목·요약에 있는 기사만’을 해제해 보세요."}</p>`;
   } else {
     let html = "", cur = "";
     for (const a of show) {
