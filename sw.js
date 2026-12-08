@@ -8,8 +8,8 @@ self.addEventListener("push", (e) => {
   const title = d.title || "공주소방서 뉴스 상황판";
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || "새 기사가 있습니다.",
-    icon: "icon-192.png",
-    badge: "badge.png",
+    icon: "icon-192.png?v=2",
+    badge: "badge.png?v=2",
     tag: "gongju-news",
     renotify: true,
     data: { url: d.url || "./" },
