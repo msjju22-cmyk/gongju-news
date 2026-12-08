@@ -34,6 +34,7 @@ a{color:inherit}button,input{font:inherit;color:inherit}
 .top p{margin:6px 0 0;opacity:.9;font-size:15px}
 .top .acts{display:flex;gap:8px;flex-wrap:wrap}
 .top .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
+.top .btn[hidden]{display:none}
 .top .btn.pri{background:#fff;color:var(--red);border-color:#fff}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;padding:0 max(4vw,16px) 20px;max-width:1160px;margin:0 auto}
 .tab{text-align:left;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.16);color:#fff;cursor:pointer;min-height:64px}
@@ -54,7 +55,7 @@ a{color:inherit}button,input{font:inherit;color:inherit}
     </div>
     <div class="acts">
       <button class="btn pri" id="collectBtn" type="button">지금 수집</button>
-      <button class="btn" id="kwBtn" type="button">키워드 관리</button>
+      <button class="btn" id="kwBtn" type="button" hidden>키워드 관리</button>
     </div>
   </div>
   <nav class="board" id="board" aria-label="키워드"></nav>
@@ -351,6 +352,9 @@ function renderKw() {
 }
 async function rpc(fn, body) { return api("/rest/v1/rpc/" + fn, {method: "POST", body: JSON.stringify(body)}); }
 async function refreshKw(t) { msg(t); const kws = await api("/rest/v1/keywords?select=*&order=sort_order"); st.kws = kws; renderKw(); render(); }
+const isAdmin = () => location.hash === "#admin" || ls.get("admin", false);
+function showAdmin() { if (location.hash === "#admin") ls.set("admin", true); $("#kwBtn").hidden = !isAdmin(); }
+showAdmin(); window.addEventListener("hashchange", showAdmin);
 $("#kwBtn").addEventListener("click", () => { renderKw(); msg(""); dlg.showModal(); });
 dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
 let delArm = null;
