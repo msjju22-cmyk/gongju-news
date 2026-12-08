@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공주소방서 뉴스 상황판</title>
+<meta name="description" content="공주소방서 관내 사고와 소방 관련 키워드 뉴스를 15분마다 모아 보여주는 팀 공유용 상황판">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 상황실 근무일지처럼 차분하고 정확하게. 빨강은 '새 기사'와 주요 동작에만.
+   IDEA: 소방 상황판 — 시간이 왼쪽에 크게 걸리고 사건이 오른쪽에 기록되는 출동 일지.
+   PICTURE: 기사 목록 자체가 그림. 상단 빨간 띠에 키워드별 건수 게시판.
+   COLOUR/TYPE: 소방 적색 #c8211b, 먹색 잉크, 흰 바탕(밤에는 짙은 남회색). IBM Plex Sans KR.
+   LAYOUT: 머리 띠 → 키워드 게시판 → 필터 → 날짜별 일지. 600px 이하 한 줄로 쌓임. */
+:root{color-scheme:light dark;--bg:light-dark(#fafaf8,#14161a);--card:light-dark(#fff,#1c1f25);--ink:light-dark(#1b1d22,#eceef2);--mute:light-dark(#5d6470,#9aa3b0);--line:light-dark(#e3e4e6,#2c3039);--red:#c8211b;--red2:light-dark(#fdecea,#3a1d1c);--blue:light-dark(#1f5fbf,#7fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+a{color:inherit}button,input{font:inherit;color:inherit}
+.wrap{max-width:1160px;margin:0 auto;padding:0 max(4vw,16px)}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500}
+.btn:focus-visible,input:focus-visible,.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-top:28px;padding-bottom:20px}
+.top h1{margin:0;font-size:clamp(28px,5vw,42px);line-height:1.05;font-weight:700;text-wrap:balance}
+.top p{margin:6px 0 0;opacity:.9;font-size:15px}
+.top .acts{display:flex;gap:8px;flex-wrap:wrap}
+.top .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
+.top .btn.pri{background:#fff;color:var(--red);border-color:#fff}
+.board{display:flex;gap:8px;overflow-x:auto;padding:0 max(4vw,16px) 20px;max-width:1160px;margin:0 auto;scroll-snap-type:x proximity;scroll-padding-inline:max(4vw,16px)}
+.tab{flex:none;scroll-snap-align:start;min-width:120px;text-align:left;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.12);color:#fff;cursor:pointer}
+.tab b{display:block;font-size:28px;line-height:1.1}
+.tab span{font-size:14px;white-space:nowrap}
+.tab i{font-style:normal;font-size:12px;background:#fff;color:var(--red);border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
+.tab[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff}
+.tab[aria-pressed=true] i{background:var(--red);color:#fff}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>공주소방서 뉴스 상황판</h1>
+      <p id="status">불러오는 중…</p>
+    </div>
+    <div class="acts">
+      <button class="btn pri" id="collectBtn" type="button">지금 수집</button>
+      <button class="btn" id="kwBtn" type="button">키워드 관리</button>
+    </div>
+  </div>
+  <nav class="board" id="board" aria-label="키워드"></nav>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:10px;padding-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{min-height:40px;padding:0 12px;border:0;background:none;cursor:pointer;font-size:15px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar input[type=search]{flex:1 1 180px;min-height:42px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--card);font-size:16px}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:15px;color:var(--mute);min-height:42px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--red)}
+@media(max-width:600px){.bar{position:static}.bar .wrap{gap:8px}.seg button{padding:0 10px}}
+</style>
+<div class="bar">
+  <div class="wrap">
+    <div class="seg" id="range" role="group" aria-label="기간">
+      <button data-v="1" type="button">오늘</button><button data-v="3" type="button" aria-pressed="true">3일</button><button data-v="7" type="button">7일</button><button data-v="21" type="button">21일</button>
+    </div>
+    <div class="seg" id="src" role="group" aria-label="출처">
+      <button data-v="all" type="button" aria-pressed="true">전체</button><button data-v="naver" type="button">네이버</button><button data-v="google" type="button">구글</button>
+    </div>
+    <input type="search" id="q" placeholder="제목·언론사 검색" aria-label="검색">
+    <label class="chk"><input type="checkbox" id="strict" checked> 제목에 키워드 있는 기사만</label>
+  </div>
+</div>
+
+<style>
+main{padding:12px 0 56px}
+.day{margin:24px 0 6px;font-size:15px;color:var(--mute);font-weight:700;display:flex;gap:10px;align-items:center}
+.day::after{content:"";flex:1;border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:72px minmax(0,1fr) 44px;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.item time{font-size:22px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.item.new time{color:var(--red)}
+.item h3{margin:0;font-size:17px;line-height:1.45;font-weight:500}
+.item h3 a{text-decoration:none}.item h3 a:hover{text-decoration:underline}
+.item .desc{margin:4px 0 0;color:var(--mute);font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:6px;font-size:13px;color:var(--mute);align-items:center}
+.chip{border:1px solid var(--line);border-radius:99px;padding:0 8px;white-space:nowrap}
+.chip.kw{border-color:transparent;background:var(--red2);color:var(--ink)}
+.nb{background:var(--red);color:#fff;border-radius:4px;padding:0 6px;font-weight:700;font-size:12px}
+.star{width:44px;height:44px;border:0;background:none;cursor:pointer;font-size:22px;color:var(--mute);border-radius:8px}
+.star[aria-pressed=true]{color:#e0a000}
+.empty{padding:48px 0;text-align:center;color:var(--mute)}
+.more{display:block;margin:24px auto 0}.more[hidden]{display:none}
+@media(max-width:600px){.item{grid-template-columns:52px minmax(0,1fr) 40px;gap:2px 10px}.item time{font-size:17px}.tab{min-width:104px}.tab b{font-size:22px}}
+</style>
+<main class="wrap">
+  <p id="hidden" class="meta" style="margin:8px 0 0"></p>
+  <div id="list"><p class="empty">기사를 불러오는 중입니다…</p></div>
+  <button class="btn more" id="moreBtn" type="button" hidden>더 보기</button>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:13px;padding:20px 0 40px}
+footer p{margin:4px 0}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(560px,94vw);padding:0}
+dialog::backdrop{background:rgba(10,12,16,.55)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dh h2{margin:0;font-size:20px}
+.db{padding:16px 20px;display:grid;gap:14px;max-height:70vh;overflow:auto}
+.db label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.db input[type=text],.db input[type=password]{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--bg);font-size:16px}
+.kwrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.kwrow strong{font-size:17px}.kwrow .acts{display:flex;gap:6px;align-items:start}
+.kwrow .btn{min-height:40px;padding:0 10px;font-size:14px}
+.kwrow input{grid-column:1/-1}
+#kwList{display:grid;gap:10px}
+@media(max-width:600px){.kwrow{grid-template-columns:1fr}}
+.msg{min-height:1.4em;font-size:14px;color:var(--red);margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<footer>
+  <div class="wrap">
+    <p>출처: 네이버 뉴스 검색 API, Google 뉴스 RSS. 15분마다 자동 수집하며, 수집된 기사는 21일 동안 보관합니다.</p>
+    <p>기사 제목과 요약은 각 서비스가 제공한 그대로 보여 주며, 원문은 언론사 사이트에서 확인하세요. ★ 스크랩은 이 기기의 브라우저에만 저장됩니다.</p>
+  </div>
+</footer>
+
+<dialog id="kwDlg" aria-labelledby="kwTitle">
+  <div class="dh"><h2 id="kwTitle">키워드 관리</h2><button class="btn" type="button" data-close>닫기</button></div>
+  <div class="db">
+    <label>팀 비밀번호<input type="password" id="pass" autocomplete="current-password" placeholder="키워드를 바꾸려면 입력"></label>
+    <div id="kwList"></div>
+    <form id="addForm" class="kwrow" style="grid-template-columns:1fr">
+      <strong>새 키워드</strong>
+      <label>검색어<input type="text" id="newKw" maxlength="50" placeholder="예: 공주 교통사고" required></label>
+      <label>제외어 (쉼표로 구분)<input type="text" id="newEx" placeholder="예: 공주님, 백설공주"></label>
+      <button class="btn pri" type="submit">추가</button>
+    </form>
+    <details><summary>비밀번호 변경</summary>
+      <div class="row" style="margin-top:10px"><input type="password" id="newPass" placeholder="새 비밀번호 (6자 이상)" style="flex:1"><button class="btn" type="button" id="passBtn">변경</button></div>
+    </details>
+    <p class="msg" id="kwMsg" role="status"></p>
+  </div>
+</dialog>
+
+<script>
+{
+const URL_ = "https://gnqffordcofoazlwqkrn.supabase.co";
+const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImducWZmb3JkY29mb2F6bHdxa3JuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NjE4ODAsImV4cCI6MjExMjIzNzg4MH0.WgmQeB38nGN2-K0xWEloKmTXTN5FG6gSe4Tga4hHFY0";
+const H = {apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json"};
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "#";
+const ls = {get(k, d){try{const v = localStorage.getItem("gjnews:" + k); return v == null ? d : JSON.parse(v)}catch{return d}}, set(k, v){try{localStorage.setItem("gjnews:" + k, JSON.stringify(v))}catch{}}};
+
+const st = {kws: [], arts: [], log: null, tab: ls.get("tab", "all"), days: ls.get("days", 3), src: "all", q: "", strict: ls.get("strict", true), shown: 60,
+  seen: ls.get("seen", {}), stars: ls.get("stars", {}), prevSeen: {}};
+st.prevSeen = {...st.seen};
+$("#strict").checked = st.strict;
+
+async function api(path, opt = {}) {
+  const r = await fetch(URL_ + path, {...opt, headers: {...H, ...(opt.headers || {})}});
+  const t = await r.text();
+  let j = null; try { j = t ? JSON.parse(t) : null } catch {}
+  if (!r.ok) throw new Error((j && (j.message || j.error)) || ("오류 " + r.status));
+  return j;
+}
+
+async function load() {
+  try {
+    const since = new Date(Date.now() - 21 * 864e5).toISOString();
+    const [kws, log] = await Promise.all([
+      api("/rest/v1/keywords?select=*&order=sort_order"),
+      api("/rest/v1/collect_log?select=*&order=run_at.desc&limit=1")]);
+    let arts = [], from = 0;
+    while (true) {
+      const page = await api(`/rest/v1/articles?select=id,keyword_id,source,title,title_norm,link,original_link,description,press,pub_date,fetched_at&pub_date=gte.${since}&order=pub_date.desc`, {headers: {Range: `${from}-${from + 999}`}});
+      arts = arts.concat(page);
+      if (page.length < 1000 || from > 8000) break;
+      from += 1000;
+    }
+    st.kws = kws; st.log = log[0] || null; st.arts = arts;
+    render();
+  } catch (e) {
+    $("#status").textContent = "불러오기 실패: " + e.message;
+  }
+}
+
+const kwName = id => (st.kws.find(k => k.id === id) || {}).keyword || "";
+const inTitle = (title, kw) => kw.split(/\s+/).filter(Boolean).every(t => title.replace(/\s/g, "").includes(t));
+const two = n => String(n).padStart(2, "0");
+const hm = d => two(d.getHours()) + ":" + two(d.getMinutes());
+const dayKey = d => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+const ago = d => { const m = Math.round((Date.now() - d) / 6e4); return m < 1 ? "방금" : m < 60 ? m + "분 전" : Math.round(m / 60) + "시간 전"; };
+function dayLabel(k) {
+  const t = new Date(); const y = new Date(Date.now() - 864e5);
+  if (k === dayKey(t)) return "오늘"; if (k === dayKey(y)) return "어제";
+  const [Y, M, D] = k.split("-").map(Number); const d = new Date(Y, M - 1, D);
+  return `${M}월 ${D}일 (${"일월화수목금토"[d.getDay()]})`;
+}
+
+function filtered(forTab) {
+  const cut = st.days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - st.days * 864e5;
+  const q = st.q.trim().toLowerCase();
+  let hidden = 0;
+  const list = st.arts.filter(a => {
+    if (forTab !== "all" && a.keyword_id !== forTab) return false;
+    if (forTab === "star" ) return false;
+    if (new Date(a.pub_date).getTime() < cut) return false;
+    if (st.src !== "all" && a.source !== st.src) return false;
+    if (q && !(a.title + " " + (a.press || "")).toLowerCase().includes(q)) return false;
+    if (st.strict && !inTitle(a.title, kwName(a.keyword_id))) { hidden++; return false; }
+    return true;
+  });
+  return {list, hidden};
+}
+
+function grouped(list) {
+  const m = new Map();
+  for (const a of list) {
+    const g = m.get(a.title_norm);
+    if (g) { if (!g.kws.includes(a.keyword_id)) g.kws.push(a.keyword_id); }
+    else m.set(a.title_norm, {...a, kws: [a.keyword_id]});
+  }
+  return [...m.values()];
+}
+
+function render() {
+  const log = st.log;
+  if (log) {
+    const d = new Date(log.run_at);
+    const next = new Date(Math.ceil(Date.now() / 9e5) * 9e5);
+    $("#status").textContent = `마지막 수집 ${hm(d)} (${ago(d)}) · 다음 수집 약 ${hm(next)} · 기사 ${st.arts.length.toLocaleString()}건 보관 중`;
+  } else $("#status").textContent = "아직 수집 기록이 없습니다";
+
+  // 키워드 게시판
+  const tabs = [{id: "all", name: "전체"}, ...st.kws.filter(k => k.active).map(k => ({id: k.id, name: k.keyword})), {id: "star", name: "★ 내 스크랩"}];
+  if (!tabs.some(t => t.id === st.tab)) st.tab = "all";
+  $("#board").innerHTML = tabs.map(t => {
+    let n, nw = 0;
+    if (t.id === "star") n = Object.keys(st.stars).length;
+    else {
+      const l = grouped(filtered(t.id).list); n = l.length;
+      const since = st.prevSeen[t.id] || 0;
+      nw = since ? l.filter(a => new Date(a.fetched_at).getTime() > since).length : 0;
+    }
+    return `<button class="tab" type="button" data-tab="${esc(t.id)}" aria-pressed="${t.id === st.tab}"><b>${n}</b><span>${esc(t.name)}</span>${nw ? `<i>+${nw}</i>` : ""}</button>`;
+  }).join("");
+
+  // 목록
+  let items, hidden = 0;
+  if (st.tab === "star") items = Object.values(st.stars).sort((a, b) => b.pub_date.localeCompare(a.pub_date));
+  else { const f = filtered(st.tab); hidden = f.hidden; items = grouped(f.list); }
+  $("#hidden").textContent = hidden ? `제목에 키워드가 없는 기사 ${hidden}건을 숨겼습니다.` : "";
+  const since = st.prevSeen[st.tab] || 0;
+  const show = items.slice(0, st.shown);
+  if (!show.length) {
+    $("#list").innerHTML = `<p class="empty">${st.tab === "star" ? "스크랩한 기사가 없습니다. 기사 옆 ☆를 눌러 모아 두세요." : "조건에 맞는 기사가 없습니다. 기간을 늘리거나 ‘제목에 키워드 있는 기사만’을 해제해 보세요."}</p>`;
+  } else {
+    let html = "", cur = "";
+    for (const a of show) {
+      const d = new Date(a.pub_date), k = dayKey(d);
+      if (k !== cur) { html += `<h2 class="day">${esc(dayLabel(k))}</h2>`; cur = k; }
+      const isNew = since && new Date(a.fetched_at).getTime() > since;
+      const href = safeUrl(a.original_link || a.link);
+      html += `<article class="item${isNew ? " new" : ""}">
+        <time datetime="${esc(a.pub_date)}">${hm(d)}</time>
+        <div><h3><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a></h3>
+        ${a.description ? `<p class="desc">${esc(a.description)}</p>` : ""}
+        <div class="meta">${isNew ? '<span class="nb">NEW</span>' : ""}<span>${esc(a.press || "")}</span>
+        <span class="chip">${a.source === "naver" ? "네이버" : "구글"}</span>
+        ${(a.kws || [a.keyword_id]).map(id => `<span class="chip kw">${esc(kwName(id) || "삭제된 키워드")}</span>`).join("")}</div></div>
+        <button class="star" type="button" data-star="${esc(a.title_norm)}" aria-pressed="${!!st.stars[a.title_norm]}" aria-label="스크랩">${st.stars[a.title_norm] ? "★" : "☆"}</button>
+      </article>`;
+    }
+    $("#list").innerHTML = html;
+  }
+  $("#moreBtn").hidden = items.length <= st.shown;
+
+  // 본 시점 기록(다음 방문 때 NEW 기준)
+  if (st.tab !== "star") { st.seen[st.tab] = Date.now(); if (st.tab === "all") st.kws.forEach(k => st.seen[k.id] = Date.now()); ls.set("seen", st.seen); }
+}
+
+// 이벤트
+$("#board").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  const v = b.dataset.tab; st.tab = isNaN(+v) ? v : +v; st.shown = 60; ls.set("tab", st.tab); render();
+});
+function seg(id, key, cast) {
+  $(id).addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    st[key] = cast(b.dataset.v); st.shown = 60; if (key === "days") ls.set("days", st.days); render();
+  });
+  $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(cast(x.dataset.v) === st[key])));
+}
+seg("#range", "days", Number); seg("#src", "src", String);
+let qt; $("#q").addEventListener("input", e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.shown = 60; render(); }, 200); });
+$("#strict").addEventListener("change", e => { st.strict = e.target.checked; ls.set("strict", st.strict); render(); });
+$("#moreBtn").addEventListener("click", () => { st.shown += 60; render(); });
+$("#list").addEventListener("click", e => {
+  const b = e.target.closest("[data-star]"); if (!b) return;
+  const key = b.dataset.star;
+  if (st.stars[key]) delete st.stars[key];
+  else { const a = st.arts.find(x => x.title_norm === key); if (a) st.stars[key] = {...a}; }
+  ls.set("stars", st.stars); render();
+});
+
+$("#collectBtn").addEventListener("click", async e => {
+  const b = e.currentTarget; b.disabled = true; b.textContent = "수집 중…";
+  try {
+    const r = await api("/functions/v1/collect-news?trigger=manual", {method: "POST", body: "{}"});
+    b.textContent = r.skipped ? "2분 내 수집됨" : `새 기사 ${r.inserted}건`;
+    await load();
+  } catch (err) { b.textContent = "수집 실패"; }
+  setTimeout(() => { b.disabled = false; b.textContent = "지금 수집"; }, 4000);
+});
+
+// 키워드 관리
+const dlg = $("#kwDlg"), msg = t => $("#kwMsg").textContent = t;
+const pass = () => { const p = $("#pass").value; try { sessionStorage.setItem("gjnews:pass", p) } catch {} return p; };
+try { $("#pass").value = sessionStorage.getItem("gjnews:pass") || "" } catch {}
+const splitEx = s => s.split(",").map(x => x.trim()).filter(Boolean);
+function renderKw() {
+  $("#kwList").innerHTML = st.kws.length ? st.kws.map(k => `<div class="kwrow" data-id="${k.id}">
+    <div><strong>${esc(k.keyword)}</strong>${k.active ? "" : ' <span class="chip">일시중지</span>'}</div>
+    <div class="acts"><button class="btn" type="button" data-act="toggle">${k.active ? "중지" : "재개"}</button><button class="btn" type="button" data-act="save">제외어 저장</button><button class="btn" type="button" data-act="del">삭제</button></div>
+    <input type="text" aria-label="${esc(k.keyword)} 제외어" value="${esc((k.exclude_words || []).join(", "))}" placeholder="제외어 없음 (쉼표로 구분)">
+  </div>`).join("") : '<p class="empty">등록된 키워드가 없습니다.</p>';
+}
+async function rpc(fn, body) { return api("/rest/v1/rpc/" + fn, {method: "POST", body: JSON.stringify(body)}); }
+async function refreshKw(t) { msg(t); const kws = await api("/rest/v1/keywords?select=*&order=sort_order"); st.kws = kws; renderKw(); render(); }
+$("#kwBtn").addEventListener("click", () => { renderKw(); msg(""); dlg.showModal(); });
+dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
+let delArm = null;
+$("#kwList").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const row = b.closest("[data-id]"), id = +row.dataset.id, k = st.kws.find(x => x.id === id);
+  try {
+    if (b.dataset.act === "del") {
+      if (delArm !== id) { delArm = id; b.textContent = "정말 삭제"; msg(`‘${k.keyword}’와 그 기사들이 모두 지워집니다. 한 번 더 누르세요.`); return; }
+      delArm = null; await rpc("delete_keyword", {p_pass: pass(), p_id: id}); await refreshKw("삭제했습니다."); await load();
+    } else {
+      const ex = splitEx(row.querySelector("input").value);
+      const active = b.dataset.act === "toggle" ? !k.active : k.active;
+      await rpc("update_keyword", {p_pass: pass(), p_id: id, p_exclude: ex, p_active: active});
+      await refreshKw("저장했습니다. 다음 수집부터 반영됩니다.");
+    }
+  } catch (err) { msg(err.message); }
+});
+$("#addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const kw = $("#newKw").value.trim(); if (!kw) return;
+  try {
+    await rpc("add_keyword", {p_pass: pass(), p_keyword: kw, p_exclude: splitEx($("#newEx").value)});
+    $("#newKw").value = ""; $("#newEx").value = "";
+    await refreshKw(`‘${kw}’를 추가했습니다. ‘지금 수집’을 누르면 바로 기사를 모읍니다.`);
+  } catch (err) { msg(/duplicate|unique/i.test(err.message) ? "이미 있는 키워드입니다." : err.message); }
+});
+$("#passBtn").addEventListener("click", async () => {
+  try { await rpc("change_passcode", {p_old: pass(), p_new: $("#newPass").value}); $("#pass").value = $("#newPass").value; pass(); $("#newPass").value = ""; msg("비밀번호를 바꿨습니다. 팀원에게 새 비밀번호를 알려 주세요."); }
+  catch (err) { msg(err.message); }
+});
+
+load();
+setInterval(load, 5 * 6e4);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+}
+</script>
+</body>
+</html>
