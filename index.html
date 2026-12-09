@@ -194,7 +194,7 @@ const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZi
 const H = {apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json"};
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "#";
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "#"; // http 주소 기사(예: 소방방재신문)도 열리게
 const ls = {get(k, d){try{const v = localStorage.getItem("gjnews:" + k); return v == null ? d : JSON.parse(v)}catch{return d}}, set(k, v){try{localStorage.setItem("gjnews:" + k, JSON.stringify(v))}catch{}}};
 
 const st = {kws: [], arts: [], log: null, tab: ls.get("tab", "all"), days: ls.get("days", 3), src: "all", q: "", strict: false, shown: 60,
