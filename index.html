@@ -93,7 +93,6 @@ a{color:inherit}button,input{font:inherit;color:inherit}
       <button data-v="all" type="button" aria-pressed="true">전체</button><button data-v="naver" type="button">네이버</button><button data-v="google" type="button">구글</button>
     </div>
     <input type="search" id="q" placeholder="제목·언론사 검색" aria-label="검색">
-    <label class="chk"><input type="checkbox" id="strict" checked> 키워드가 제목·요약에 있는 기사만</label>
   </div>
 </div>
 
@@ -198,10 +197,9 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "#";
 const ls = {get(k, d){try{const v = localStorage.getItem("gjnews:" + k); return v == null ? d : JSON.parse(v)}catch{return d}}, set(k, v){try{localStorage.setItem("gjnews:" + k, JSON.stringify(v))}catch{}}};
 
-const st = {kws: [], arts: [], log: null, tab: ls.get("tab", "all"), days: ls.get("days", 3), src: "all", q: "", strict: ls.get("strict", true), shown: 60,
+const st = {kws: [], arts: [], log: null, tab: ls.get("tab", "all"), days: ls.get("days", 3), src: "all", q: "", strict: false, shown: 60,
   seen: ls.get("seen", {}), stars: ls.get("stars", {}), prevSeen: {}};
 st.prevSeen = {...st.seen};
-$("#strict").checked = st.strict;
 
 async function api(path, opt = {}) {
   const r = await fetch(URL_ + path, {...opt, headers: {...H, ...(opt.headers || {})}});
@@ -340,7 +338,7 @@ function render() {
   const since = st.prevSeen[st.tab] || 0;
   const show = items.slice(0, st.shown);
   if (!show.length) {
-    $("#list").innerHTML = `<p class="empty">${st.tab === "star" ? "스크랩한 기사가 없습니다. 기사 옆 ☆를 눌러 모아 두세요." : "조건에 맞는 기사가 없습니다. 기간을 늘리거나 ‘키워드가 제목·요약에 있는 기사만’을 해제해 보세요."}</p>`;
+    $("#list").innerHTML = `<p class="empty">${st.tab === "star" ? "스크랩한 기사가 없습니다. 기사 옆 ☆를 눌러 모아 두세요." : "조건에 맞는 기사가 없습니다. 기간을 7일이나 21일로 늘려 보세요."}</p>`;
   } else {
     let html = "", cur = "";
     for (const a of show) {
@@ -382,7 +380,6 @@ function seg(id, key, cast) {
 }
 seg("#range", "days", Number); seg("#src", "src", String);
 let qt; $("#q").addEventListener("input", e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.shown = 60; render(); }, 200); });
-$("#strict").addEventListener("change", e => { st.strict = e.target.checked; ls.set("strict", st.strict); render(); });
 $("#moreBtn").addEventListener("click", () => { st.shown += 60; render(); });
 $("#list").addEventListener("click", e => {
   const b = e.target.closest("[data-star]"); if (!b) return;
