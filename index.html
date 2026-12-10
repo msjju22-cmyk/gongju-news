@@ -48,7 +48,7 @@ a{color:inherit}button,input{font:inherit;color:inherit}
 .top .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
 .top .btn[hidden]{display:none}
 .top .btn.pri{background:#fff;color:var(--red);border-color:#fff}
-.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;padding:0 max(4vw,16px) 20px;max-width:1160px;margin:0 auto}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:0 max(4vw,16px) 20px;max-width:1160px;margin:0 auto}
 .tab{position:relative;text-align:left;padding:10px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.16);color:#fff;cursor:pointer;height:68px;overflow:hidden}
 .tab b{display:block;font-size:26px;line-height:1.1}
 .tab span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
@@ -121,7 +121,7 @@ main{padding:12px 0 56px}
 .star[aria-pressed=true]{color:#e0a000}
 .empty{padding:48px 0;text-align:center;color:var(--mute)}
 .more{display:block;margin:24px auto 0}.more[hidden]{display:none}
-@media(max-width:600px){.item{grid-template-columns:52px minmax(0,1fr) 40px;gap:2px 10px}.item time{font-size:17px}.board{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tab{padding:7px 10px;height:58px}.tab b{font-size:20px}.tab span{font-size:13px}}
+@media(max-width:600px){.item{grid-template-columns:52px minmax(0,1fr) 40px;gap:2px 10px}.item time{font-size:17px}.board{gap:5px;padding-left:10px;padding-right:10px}.tab{padding:6px 6px;height:58px;text-align:center}.tab b{font-size:20px}.tab span{font-size:12px;letter-spacing:-.3px}.tab i{top:3px;right:3px;font-size:10px;line-height:15px;padding:0 4px}}
 </style>
 <main class="wrap">
   <p id="hidden" class="meta" style="margin:8px 0 0"></p>
@@ -253,7 +253,7 @@ function tabList() {
     if (k.tab_group) { if (!done.has(k.tab_group)) { done.add(k.tab_group); out.push({id: "g:" + k.tab_group, name: k.tab_group}); } }
     else out.push({id: k.id, name: k.keyword});
   }
-  out.push({id: "star", name: "★ 내 스크랩"});
+  out.push({id: "star", name: "★ 스크랩"});
   return out;
 }
 
