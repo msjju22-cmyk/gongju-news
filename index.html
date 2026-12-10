@@ -242,13 +242,28 @@ function dayLabel(k) {
   return `${M}월 ${D}일 (${"일월화수목금토"[d.getDay()]})`;
 }
 
+// 탭 → 키워드 id 목록 (tab_group이 같은 키워드는 한 탭으로 묶음)
+function tabIds(tab) {
+  if (typeof tab === "string" && tab.startsWith("g:")) return st.kws.filter(k => k.tab_group === tab.slice(2)).map(k => k.id);
+  return [tab];
+}
+function tabList() {
+  const out = [{id: "all", name: "전체"}], done = new Set();
+  for (const k of st.kws.filter(k => k.active)) {
+    if (k.tab_group) { if (!done.has(k.tab_group)) { done.add(k.tab_group); out.push({id: "g:" + k.tab_group, name: k.tab_group}); } }
+    else out.push({id: k.id, name: k.keyword});
+  }
+  out.push({id: "star", name: "★ 내 스크랩"});
+  return out;
+}
+
 function filtered(forTab) {
   const cut = st.days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - st.days * 864e5;
   const q = st.q.trim().toLowerCase();
   let hidden = 0;
   const list = st.arts.filter(a => {
-    if (forTab !== "all" && a.keyword_id !== forTab) return false;
-    if (forTab === "star" ) return false;
+    if (forTab === "star") return false;
+    if (forTab !== "all" && !tabIds(forTab).includes(a.keyword_id)) return false;
     if (new Date(a.pub_date).getTime() < cut) return false;
     if (st.src !== "all" && a.source !== st.src) return false;
     if (q && !(a.title + " " + (a.press || "")).toLowerCase().includes(q)) return false;
@@ -317,7 +332,7 @@ function render() {
   $("#srcnote").hidden = !notes.length;
 
   // 키워드 게시판
-  const tabs = [{id: "all", name: "전체"}, ...st.kws.filter(k => k.active).map(k => ({id: k.id, name: k.keyword})), {id: "star", name: "★ 내 스크랩"}];
+  const tabs = tabList();
   if (!tabs.some(t => t.id === st.tab)) st.tab = "all";
   $("#board").innerHTML = tabs.map(t => {
     let n, nw = 0;
@@ -362,7 +377,7 @@ function render() {
   $("#moreBtn").hidden = items.length <= st.shown;
 
   // 본 시점 기록(다음 방문 때 NEW 기준)
-  if (st.tab !== "star") { st.seen[st.tab] = Date.now(); if (st.tab === "all") st.kws.forEach(k => st.seen[k.id] = Date.now()); ls.set("seen", st.seen); }
+  if (st.tab !== "star") { st.seen[st.tab] = Date.now(); if (st.tab === "all") tabList().forEach(t => st.seen[t.id] = Date.now()); ls.set("seen", st.seen); }
 }
 
 // 이벤트
@@ -412,8 +427,9 @@ const splitEx = s => s.split(",").map(x => x.trim()).filter(Boolean);
 function renderKw() {
   $("#kwList").innerHTML = st.kws.length ? st.kws.map(k => `<div class="kwrow" data-id="${k.id}">
     <div><strong>${esc(k.keyword)}</strong>${k.active ? "" : ' <span class="chip">일시중지</span>'}</div>
-    <div class="acts"><button class="btn" type="button" data-act="alert" aria-pressed="${!!k.alert}">${k.alert ? "알림 켜짐" : "알림 꺼짐"}</button><button class="btn" type="button" data-act="toggle">${k.active ? "중지" : "재개"}</button><button class="btn" type="button" data-act="save">제외어 저장</button><button class="btn" type="button" data-act="del">삭제</button></div>
-    <input type="text" aria-label="${esc(k.keyword)} 제외어" value="${esc((k.exclude_words || []).join(", "))}" placeholder="제외어 없음 (쉼표로 구분)">
+    <div class="acts"><button class="btn" type="button" data-act="alert" aria-pressed="${!!k.alert}">${k.alert ? "알림 켜짐" : "알림 꺼짐"}</button><button class="btn" type="button" data-act="toggle">${k.active ? "중지" : "재개"}</button><button class="btn" type="button" data-act="save">저장</button><button class="btn" type="button" data-act="del">삭제</button></div>
+    <input type="text" data-f="ex" aria-label="${esc(k.keyword)} 제외어" value="${esc((k.exclude_words || []).join(", "))}" placeholder="제외어 없음 (쉼표로 구분)">
+    <input type="text" data-f="grp" aria-label="${esc(k.keyword)} 탭 묶음" value="${esc(k.tab_group || "")}" placeholder="탭 묶음 이름 (비우면 단독 탭)">
   </div>`).join("") : '<p class="empty">등록된 키워드가 없습니다.</p>';
 }
 async function rpc(fn, body) { return api("/rest/v1/rpc/" + fn, {method: "POST", body: JSON.stringify(body)}); }
@@ -432,10 +448,10 @@ $("#kwList").addEventListener("click", async e => {
       if (delArm !== id) { delArm = id; b.textContent = "정말 삭제"; msg(`‘${k.keyword}’와 그 기사들이 모두 지워집니다. 한 번 더 누르세요.`); return; }
       delArm = null; await rpc("delete_keyword", {p_pass: pass(), p_id: id}); await refreshKw("삭제했습니다."); await load();
     } else {
-      const ex = splitEx(row.querySelector("input").value);
+      const ex = splitEx(row.querySelector("[data-f=ex]").value), grp = row.querySelector("[data-f=grp]").value.trim();
       const active = b.dataset.act === "toggle" ? !k.active : k.active;
       const alert = b.dataset.act === "alert" ? !k.alert : !!k.alert;
-      await rpc("update_keyword", {p_pass: pass(), p_id: id, p_exclude: ex, p_active: active, p_alert: alert});
+      await rpc("update_keyword", {p_pass: pass(), p_id: id, p_exclude: ex, p_active: active, p_alert: alert, p_group: grp});
       await refreshKw("저장했습니다. 다음 수집부터 반영됩니다.");
     }
   } catch (err) { msg(err.message); }
